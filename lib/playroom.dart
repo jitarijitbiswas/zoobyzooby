@@ -13,13 +13,13 @@ class Playroom extends StatefulWidget {
     super.key,
     required this.soundEnabled,
     required this.saveSound,
-    this.renderer = prototypeKitten,
+    this.renderer,
     this.audio = const SilentAudio(),
   });
 
   final bool soundEnabled;
   final Future<void> Function(bool) saveSound;
-  final KittenRenderer renderer;
+  final KittenRenderer? renderer;
   final KittenAudio audio;
 
   @override
@@ -27,11 +27,15 @@ class Playroom extends StatefulWidget {
 }
 
 class _PlayroomState extends State<Playroom>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   final _engine = ReactionEngine();
   final _random = Random();
   final _clock = Stopwatch()..start();
   late final AnimationController _motion;
+  late final AnimationController _breath;
+  late final Listenable _sceneMotion;
+  bool _preloaded = false;
+  bool _reduceMotion = false;
   late bool _soundEnabled;
   bool _foreground = true;
   bool _touching = false;
@@ -61,7 +65,45 @@ class _PlayroomState extends State<Playroom>
           _scheduleIdle();
         }
       });
+    _breath = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1850),
+    );
+    _sceneMotion = Listenable.merge([_motion, _breath]);
     _scheduleIdle();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    _updateBreathing();
+  }
+
+  @override
+  void didUpdateWidget(covariant Playroom oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _updateBreathing();
+  }
+
+  void _updateBreathing() {
+    if (widget.renderer == null && !_preloaded) {
+      _preloaded = true;
+      for (final part in KittenScene.art) {
+        unawaited(
+          precacheImage(
+            AssetImage(KittenScene.asset(part)),
+            context,
+            onError: (_, _) {},
+          ),
+        );
+      }
+    }
+    if (_foreground && !_reduceMotion && widget.renderer == null) {
+      if (!_breath.isAnimating) _breath.repeat(reverse: true);
+    } else {
+      _breath.stop();
+    }
   }
 
   void _scheduleIdle() {
@@ -123,6 +165,7 @@ class _PlayroomState extends State<Playroom>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
+    _updateBreathing();
     if (_foreground) {
       _scheduleIdle();
       return;
@@ -141,6 +184,7 @@ class _PlayroomState extends State<Playroom>
     WidgetsBinding.instance.removeObserver(this);
     _idle?.cancel();
     _motion.dispose();
+    _breath.dispose();
     unawaited(_stopAudio());
     super.dispose();
   }
@@ -193,9 +237,19 @@ class _PlayroomState extends State<Playroom>
                 _react(Reaction.rub);
               }
             },
-            child: AnimatedBuilder(
-              animation: _motion,
-              builder: (_, _) => widget.renderer(_engine.active, _motion.value),
+            child: RepaintBoundary(
+              child: AnimatedBuilder(
+                animation: _sceneMotion,
+                builder: (_, _) =>
+                    widget.renderer?.call(_engine.active, _motion.value) ??
+                    KittenScene(
+                      reaction: _engine.active,
+                      progress: _motion.value,
+                      breath: _reduceMotion
+                          ? 0
+                          : Curves.easeInOut.transform(_breath.value),
+                    ),
+              ),
             ),
           ),
         ),

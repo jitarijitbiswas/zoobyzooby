@@ -1,6 +1,6 @@
 # ZoobyZooby
 
-An offline Flutter kitten playroom. Stroke her head, tap her nose, belly or paw, or double-tap to jump. Mute preferences are saved locally. This prototype uses temporary art from the supplied reference sheet and silent audio fallback.
+An offline Flutter kitten playroom. Stroke her head, tap her nose, belly or paw, or double-tap to jump. Mute preferences are saved locally. The kitten uses separate head, eye, body, paw and tail layers cut from the supplied artwork. Flutter animates the layers over a fixed nursery, with continuous breathing and touch reactions. Audio uses the silent fallback.
 
 ## Build
 
@@ -15,4 +15,4 @@ flutter build apk --release --target-platform android-arm,android-arm64
 
 The APK is generated at `build/app/outputs/flutter-apk/app-release.apk`. It supports 32-bit ARM and 64-bit ARM on Android 7.0 (API 24) or later, including the target configuration for the Samsung Galaxy J7 Max.
 
-[Download the signed Android APK](https://raw.githubusercontent.com/jitarijitbiswas/zoobyzooby/2aca4bd7adfe34f79eddb9a410f24e64200a0b1e/zoobyzooby-j7-max.apk).
+[Download the signed Android APK](https://raw.githubusercontent.com/jitarijitbiswas/zoobyzooby/6558a319a9f59dcdcdab71847bdb5b04d7c8663d/zoobyzooby-animated.apk).

@@ -1,17 +1,16 @@
 enum Reaction {
-  rub('affectionate', 1500),
-  sneeze('surprised', 900),
-  tickle('playful', 1100),
-  wave('wave', 1100),
-  jump('excited', 900),
-  blink('affectionate', 330),
-  lookLeft('curious', 1000),
-  lookRight('curious', 1000),
-  stretch('happy', 1100),
-  nap('sleepy', 1500);
+  rub(1500),
+  sneeze(900),
+  tickle(1100),
+  wave(1100),
+  jump(900),
+  blink(330),
+  lookLeft(1000),
+  lookRight(1000),
+  stretch(1100),
+  nap(1500);
 
-  const Reaction(this.pose, this.milliseconds);
-  final String pose;
+  const Reaction(this.milliseconds);
   final int milliseconds;
   bool get isIdle => index >= blink.index;
 }

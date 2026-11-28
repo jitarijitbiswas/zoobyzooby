@@ -6,54 +6,210 @@ import 'interaction.dart';
 
 typedef KittenRenderer = Widget Function(Reaction? reaction, double progress);
 
-Widget prototypeKitten(Reaction? reaction, double progress) {
-  final arc = math.sin(math.pi * progress);
-  final shake = math.sin(math.pi * 8 * progress) * arc;
-  final angle = switch (reaction) {
-    Reaction.sneeze => .075 * shake,
-    Reaction.tickle || Reaction.wave => .045 * shake,
-    Reaction.lookLeft => -.045 * arc,
-    Reaction.lookRight => .045 * arc,
-    _ => 0.0,
-  };
-  final scale = switch (reaction) {
-    Reaction.rub => 1 + .075 * arc,
-    Reaction.stretch => 1 + .055 * arc,
-    _ => 1.0,
-  };
-  final offset = switch (reaction) {
-    Reaction.jump => -36 * arc,
-    Reaction.rub => 8 * arc,
-    _ => 0.0,
-  };
-  final pose = reaction == Reaction.blink && (progress < .25 || progress > .75)
-      ? 'happy'
-      : reaction?.pose ?? 'happy';
-  return Transform.translate(
-    offset: Offset(0, offset),
-    child: Transform.rotate(
-      angle: angle,
-      child: Transform.scale(
-        scale: scale,
-        child: AnimatedSwitcher(
-          duration: Duration(
-            milliseconds: reaction == Reaction.blink ? 65 : 145,
-          ),
-          child: Transform.flip(
-            key: ValueKey((pose, reaction == Reaction.lookLeft)),
-            flipX: reaction == Reaction.lookLeft,
-            child: Image.asset(
-              'assets/$pose.webp',
-              width: double.infinity,
-              height: double.infinity,
-              fit: BoxFit.fill,
-              excludeFromSemantics: true,
-              errorBuilder: (_, _, _) =>
-                  const Center(child: Icon(Icons.pets, size: 70)),
+/// The nursery and each movable part share the same source-art coordinates.
+class KittenScene extends StatelessWidget {
+  const KittenScene({
+    super.key,
+    required this.reaction,
+    required this.progress,
+    this.breath = 0,
+  });
+
+  static const art = [
+    'room',
+    'tail',
+    'body',
+    'paw',
+    'head-open',
+    'eye-fur',
+    'eye-left',
+    'eye-right',
+  ];
+  static String asset(String part) => 'assets/rig/$part.webp';
+
+  final Reaction? reaction;
+  final double progress;
+  final double breath;
+
+  @override
+  Widget build(BuildContext context) {
+    final arc = math.sin(math.pi * progress);
+    final shake = math.sin(math.pi * 8 * progress) * arc;
+    final blink = switch (reaction) {
+      Reaction.blink => math.pow(arc, .8).toDouble(),
+      Reaction.rub || Reaction.nap => (arc * 2.5).clamp(0.0, 1.0),
+      Reaction.sneeze => (arc * 1.6).clamp(0.0, 1.0),
+      _ => 0.0,
+    };
+    final gaze = switch (reaction) {
+      Reaction.lookLeft => -arc,
+      Reaction.lookRight => arc,
+      _ => 0.0,
+    };
+    final tilt = switch (reaction) {
+      Reaction.rub => -.095 * arc,
+      Reaction.sneeze => .08 * shake,
+      Reaction.tickle => .04 * shake,
+      Reaction.lookLeft || Reaction.lookRight => .095 * gaze,
+      Reaction.wave => -.065 * arc,
+      _ => 0.0,
+    };
+    final wave = reaction == Reaction.wave ? arc : 0.0;
+    final tickle = reaction == Reaction.tickle ? shake : 0.0;
+    final jump = reaction == Reaction.jump ? arc : 0.0;
+    final stretch = reaction == Reaction.stretch ? arc : 0.0;
+
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final width = bounds.maxWidth;
+        final height = bounds.maxHeight;
+        final bodySize = 1 + .016 * breath + .035 * stretch;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            const _Art('room', key: Key('kitten-room')),
+            Transform.translate(
+              offset: Offset(width * .018 * tickle, height * -.062 * jump),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Transform.rotate(
+                    key: const Key('kitten-tail'),
+                    angle: -.025 + .05 * breath + .07 * tickle,
+                    alignment: const Alignment(-.44, .70),
+                    child: const _Art('tail'),
+                  ),
+                  Transform.scale(
+                    scaleX: 1,
+                    scaleY: bodySize,
+                    alignment: Alignment.bottomCenter,
+                    child: const _Art('body'),
+                  ),
+                  Transform.translate(
+                    offset: Offset(-width * .026 * wave, -height * .11 * wave),
+                    child: Transform.rotate(
+                      key: const Key('kitten-paw'),
+                      angle:
+                          .31 * wave +
+                          .11 * wave * math.sin(progress * math.pi * 8) +
+                          .11 * tickle,
+                      alignment: const Alignment(-.24, .52),
+                      child: const _Art('paw'),
+                    ),
+                  ),
+                  Transform.translate(
+                    offset: Offset(
+                      width * .023 * gaze,
+                      height * (-.009 * breath - .014 * stretch),
+                    ),
+                    child: Transform.rotate(
+                      key: const Key('kitten-head'),
+                      angle: tilt,
+                      alignment: const Alignment(.12, .27),
+                      child: _Face(
+                        blink: blink,
+                        gaze: gaze,
+                        width: width,
+                        height: height,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _Face extends StatelessWidget {
+  const _Face({
+    required this.blink,
+    required this.gaze,
+    required this.width,
+    required this.height,
+  });
+  final double blink;
+  final double gaze;
+  final double width;
+  final double height;
+
+  Widget _eye(String side, Rect box) => Positioned(
+    left: width * (box.left + 5 * gaze) / 620,
+    top: height * box.top / 816,
+    width: width * box.width / 620,
+    height: height * box.height / 816,
+    child: Opacity(
+      opacity: (1 - (blink - .72) / .28).clamp(0.0, 1.0),
+      child: Transform.scale(
+        key: ValueKey('kitten-eye-$side'),
+        scaleX: 1,
+        scaleY: 1 - .93 * blink,
+        child: _Art('eye-$side'),
       ),
     ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      const _Art('head-open'),
+      if (blink > .001 || gaze.abs() > .001) ...[
+        const _Art('eye-fur'),
+        _eye('left', const Rect.fromLTRB(150, 262, 314, 416)),
+        _eye('right', const Rect.fromLTRB(368, 245, 525, 392)),
+        if (blink > .65)
+          CustomPaint(painter: _Lids(((blink - .65) / .35).clamp(0.0, 1.0))),
+      ],
+    ],
+  );
+}
+
+class _Lids extends CustomPainter {
+  const _Lids(this.opacity);
+  final double opacity;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 620, size.height / 816);
+    final paint = Paint()
+      ..color = const Color(0xff5c3028).withValues(alpha: opacity)
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 5;
+    final lids = Path()
+      ..moveTo(174, 337)
+      ..cubicTo(207, 370, 262, 375, 294, 341)
+      ..moveTo(389, 321)
+      ..cubicTo(419, 350, 472, 350, 500, 311);
+    canvas.drawPath(lids, paint);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_Lids oldDelegate) => oldDelegate.opacity != opacity;
+}
+
+class _Art extends StatelessWidget {
+  const _Art(this.part, {super.key});
+  final String part;
+
+  @override
+  Widget build(BuildContext context) => Image.asset(
+    KittenScene.asset(part),
+    fit: BoxFit.fill,
+    filterQuality: FilterQuality.low,
+    excludeFromSemantics: true,
+    errorBuilder: (_, _, _) => part == 'room'
+        ? Image.asset(
+            'assets/happy.webp',
+            fit: BoxFit.fill,
+            excludeFromSemantics: true,
+          )
+        : const SizedBox.expand(),
   );
 }
