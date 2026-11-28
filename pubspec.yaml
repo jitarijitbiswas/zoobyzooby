@@ -1,7 +1,7 @@
 name: zoobyzooby
 description: An offline kitten playroom.
 publish_to: 'none'
-version: 0.2.3+3004
+version: 0.3.0+3005
 environment:
   sdk: ^3.14.0
 dependencies:

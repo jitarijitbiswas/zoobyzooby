@@ -8,6 +8,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var audioChannel: MethodChannel? = null
     private var player: MediaPlayer? = null
+    private val dialogueId = Regex("[a-z]+_[1-5]")
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -36,6 +37,20 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                 }
+                "line" -> {
+                    val id = call.arguments as? String
+                    if (id == null || !dialogueId.matches(id)) {
+                        result.error("unknown_line", "The voice line is not bundled.", null)
+                    } else {
+                        try {
+                            playLine(id)
+                            result.success(null)
+                        } catch (error: Exception) {
+                            stopClip()
+                            result.error("audio_unavailable", error.message, null)
+                        }
+                    }
+                }
                 "stop" -> {
                     stopClip()
                     result.success(null)
@@ -48,6 +63,21 @@ class MainActivity : FlutterActivity() {
     private fun playClip(clip: Int) {
         stopClip()
         val next = MediaPlayer.create(this, clip) ?: return
+        startPlayer(next)
+    }
+
+    private fun playLine(id: String) {
+        stopClip()
+        val next = MediaPlayer()
+        player = next
+        assets.openFd("dialogue/$id.mp3").use {
+            next.setDataSource(it.fileDescriptor, it.startOffset, it.length)
+        }
+        next.prepare()
+        startPlayer(next)
+    }
+
+    private fun startPlayer(next: MediaPlayer) {
         player = next
         next.setOnCompletionListener { if (player === it) stopClip() }
         next.setOnErrorListener { current, _, _ ->

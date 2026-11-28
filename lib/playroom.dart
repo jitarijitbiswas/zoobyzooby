@@ -6,7 +6,10 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
 
 import 'character.dart';
+import 'conversation.dart';
 import 'interaction.dart';
+import 'kitten_audio.dart';
+import 'talk_prompt.dart';
 
 class Playroom extends StatefulWidget {
   const Playroom({
@@ -14,12 +17,14 @@ class Playroom extends StatefulWidget {
     required this.soundEnabled,
     required this.saveSound,
     this.renderer,
+    this.conversationBook,
     this.audio = const SilentAudio(),
   });
 
   final bool soundEnabled;
   final Future<void> Function(bool) saveSound;
   final KittenRenderer? renderer;
+  final ConversationBook? conversationBook;
   final KittenAudio audio;
 
   @override
@@ -29,6 +34,8 @@ class Playroom extends StatefulWidget {
 class _PlayroomState extends State<Playroom>
     with TickerProviderStateMixin, WidgetsBindingObserver {
   final _engine = ReactionEngine();
+  ConversationSession? _conversation;
+  ConversationLine? _line;
   final _random = Random();
   final _clock = Stopwatch()..start();
   late final AnimationController _motion;
@@ -57,6 +64,8 @@ class _PlayroomState extends State<Playroom>
   void initState() {
     super.initState();
     _soundEnabled = widget.soundEnabled;
+    final book = widget.conversationBook;
+    _conversation = book == null ? null : ConversationSession(book);
     WidgetsBinding.instance.addObserver(this);
     _motion =
         AnimationController(
@@ -64,7 +73,10 @@ class _PlayroomState extends State<Playroom>
           animationBehavior: AnimationBehavior.preserve,
         )..addStatusListener((status) {
           if (status == AnimationStatus.completed) {
-            setState(_engine.reset);
+            setState(() {
+              _engine.reset();
+              _line = null;
+            });
             _scheduleIdle();
           }
         });
@@ -86,6 +98,10 @@ class _PlayroomState extends State<Playroom>
   @override
   void didUpdateWidget(covariant Playroom oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final book = widget.conversationBook;
+    if (book != oldWidget.conversationBook) {
+      _conversation = book == null ? null : ConversationSession(book);
+    }
     _updateBreathing();
   }
 
@@ -120,33 +136,55 @@ class _PlayroomState extends State<Playroom>
     });
   }
 
-  void _react(Reaction? reaction, {bool idle = false}) {
+  void _react(Reaction? reaction, {bool idle = false, ConversationLine? line}) {
     if (!_foreground ||
         reaction == null ||
         !_engine.start(reaction, _clock.elapsed, idle: idle)) {
       return;
     }
     _idle?.cancel();
-    unawaited(_play(reaction));
     setState(() {
-      _motion.duration = Duration(milliseconds: reaction.milliseconds);
+      _line = line;
+      _motion.duration = Duration(
+        milliseconds: line?.displayMilliseconds ?? reaction.milliseconds,
+      );
       _motion.forward(from: 0);
     });
+    unawaited(_play(reaction, line));
   }
 
-  Future<void> _play(Reaction reaction) async {
+  Future<void> _talk() async {
+    final message = await askKittyPrompt(context);
+    if (!mounted || message == null) return;
+    final line = _conversation?.reply(message);
+    if (line == null) return;
+    final reaction = line.id.startsWith('jump_')
+        ? Reaction.jump
+        : Reaction.speak;
+    _react(reaction, line: line);
+  }
+
+  Future<void> _play(Reaction reaction, ConversationLine? line) async {
+    final sound = widget.audio;
     try {
-      await widget.audio.stop();
-      final cue = reaction.cue;
-      if (mounted &&
-          _foreground &&
-          _soundEnabled &&
-          cue != null &&
-          _engine.active == reaction) {
-        await widget.audio.play(cue);
+      await sound.stop();
+      if (!mounted ||
+          !_foreground ||
+          !_soundEnabled ||
+          _engine.active != reaction ||
+          _line != line) {
+        return;
+      }
+      if (line != null) {
+        if (sound is DialogueAudio) {
+          await (sound as DialogueAudio).playLine(line.id);
+        }
+      } else {
+        final cue = reaction.cue;
+        if (cue != null) await sound.play(cue);
       }
     } catch (_) {
-      // Continue playing if a clip is unavailable.
+      // Captions and movement still work if audio is unavailable.
     }
   }
 
@@ -180,6 +218,7 @@ class _PlayroomState extends State<Playroom>
     _motion.stop();
     setState(() {
       _engine.reset();
+      _line = null;
       _touching = false;
     });
     unawaited(_stopAudio());
@@ -250,6 +289,7 @@ class _PlayroomState extends State<Playroom>
                     widget.renderer?.call(_engine.active, _motion.value) ??
                     KittenScene(
                       reaction: _engine.active,
+                      line: _line,
                       progress: _reduceMotion && _engine.active != null
                           ? .5
                           : _motion.value,
@@ -268,6 +308,7 @@ class _PlayroomState extends State<Playroom>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final caption = _line?.text ?? _engine.active?.caption;
     return Scaffold(
       body: DecoratedBox(
         decoration: const BoxDecoration(
@@ -352,21 +393,40 @@ class _PlayroomState extends State<Playroom>
                   ),
                 ),
                 const SizedBox(height: 5),
-                Semantics(
-                  liveRegion: _engine.active?.caption != null,
-                  child: Text(
-                    _engine.active?.caption ?? 'Tap or rub her head, tap her nose, belly or paws, or double-tap to jump.',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: const Color(0xff684553),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 54),
+                  child: Align(
+                    heightFactor: 1,
+                    alignment: Alignment.center,
+                    child: Semantics(
+                      liveRegion: caption != null,
+                      child: Text(
+                        caption ??
+                            'Try a joke, a story, or tell Kitty how you feel.',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: const Color(0xff684553),
+                        ),
+                      ),
                     ),
                   ),
                 ),
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: FilledButton.tonal(
-                    onPressed: () => _react(Reaction.speak),
-                    child: const Text('Say hello'),
+                  child: Wrap(
+                    spacing: 8,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      if (_conversation != null)
+                        FilledButton(
+                          onPressed: _talk,
+                          child: const Text('Talk to Kitty'),
+                        ),
+                      FilledButton.tonal(
+                        onPressed: () => _react(Reaction.speak),
+                        child: const Text('Say hello'),
+                      ),
+                    ],
                   ),
                 ),
               ],

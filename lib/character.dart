@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'conversation.dart';
 import 'interaction.dart';
 
 typedef KittenRenderer = Widget Function(Reaction? reaction, double progress);
@@ -13,6 +14,7 @@ class KittenScene extends StatelessWidget {
     required this.reaction,
     required this.progress,
     this.breath = 0,
+    this.line,
   });
 
   static const art = [
@@ -30,45 +32,67 @@ class KittenScene extends StatelessWidget {
   final Reaction? reaction;
   final double progress;
   final double breath;
+  final ConversationLine? line;
 
   @override
   Widget build(BuildContext context) {
     final arc = math.sin(math.pi * progress);
     final shake = math.sin(math.pi * 8 * progress) * arc;
+    final mood = line?.mood;
     final blink = switch (reaction) {
       Reaction.blink => math.pow(arc, .8).toDouble(),
       Reaction.rub || Reaction.nap => (arc * 2.5).clamp(0.0, 1.0),
       Reaction.sneeze => (arc * 1.6).clamp(0.0, 1.0),
-      _ => 0.0,
+      _ => switch (mood) {
+        VoiceMood.cozy => .66 * arc,
+        VoiceMood.gentle || VoiceMood.calm => .20 * arc,
+        _ => 0.0,
+      },
     };
     final gaze = switch (reaction) {
       Reaction.lookLeft => -arc,
       Reaction.lookRight => arc,
-      _ => 0.0,
+      _ => mood == VoiceMood.curious ? .55 * arc : 0.0,
     };
     final tilt = switch (reaction) {
       Reaction.rub => -.095 * arc,
       Reaction.sneeze => .08 * shake,
       Reaction.tickle => .04 * shake,
       Reaction.lookLeft || Reaction.lookRight => .095 * gaze,
-      Reaction.speak => -.028 * arc,
+      Reaction.speak => switch (mood) {
+        VoiceMood.curious => .14 * arc,
+        VoiceMood.gentle => -.08 * arc,
+        VoiceMood.cozy => .09 * arc,
+        VoiceMood.playful => .085 * math.sin(progress * 4 * math.pi) * arc,
+        VoiceMood.cheerful => -.060 * arc,
+        _ => -.028 * arc,
+      },
       _ => 0.0,
     };
     final clipDuration = reaction?.speechMilliseconds;
+    final elapsed =
+        progress * (line?.displayMilliseconds ?? reaction?.milliseconds ?? 0);
     final speaking = clipDuration == null
         ? 0.0
-        : (progress * reaction!.milliseconds / clipDuration).clamp(0.0, 1.0);
+        : (elapsed / clipDuration).clamp(0.0, 1.0);
     final mouth =
+        line?.mouthAt(elapsed) ??
         math.sin(speaking * math.pi) *
-        (.20 + .80 * math.sin(speaking * math.pi * 9).abs());
+            (.20 + .80 * math.sin(speaking * math.pi * 9).abs());
     final tickle = reaction == Reaction.tickle ? shake : 0.0;
     final jump = reaction == Reaction.jump
-        ? math.sin(
-            math.pi *
-                math.min(1.0, progress * Reaction.jump.milliseconds / 900),
-          )
+        ? math.sin(math.pi * math.min(1.0, elapsed / 900))
         : 0.0;
     final stretch = reaction == Reaction.stretch ? arc : 0.0;
+    final bounce = reaction == Reaction.jump
+        ? 0.0
+        : switch (mood) {
+            VoiceMood.playful =>
+              .040 * math.sin(progress * 2 * math.pi).abs() * arc,
+            VoiceMood.cheerful =>
+              .023 * math.sin(progress * 2 * math.pi).abs() * arc,
+            _ => 0.0,
+          };
 
     return LayoutBuilder(
       builder: (context, bounds) {
@@ -80,13 +104,16 @@ class KittenScene extends StatelessWidget {
           children: [
             const _Art('room', key: Key('kitten-room')),
             Transform.translate(
-              offset: Offset(width * .018 * tickle, height * -.062 * jump),
+              offset: Offset(
+                width * .018 * tickle,
+                height * (-.062 * jump - bounce),
+              ),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
                   Transform.rotate(
                     key: const Key('kitten-tail'),
-                    angle: -.025 + .05 * breath + .07 * tickle,
+                    angle: -.025 + .05 * breath + .07 * tickle + bounce * 3,
                     alignment: const Alignment(-.44, .70),
                     child: const _Art('tail'),
                   ),
