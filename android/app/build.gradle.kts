@@ -9,6 +9,12 @@ android {
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
+    val targetPlatforms = providers.gradleProperty("target-platform").orNull?.split(",")
+    if (targetPlatforms != null && "android-x64" !in targetPlatforms) {
+        // Android plugins can contribute x86-64 libraries even to ARM-only builds.
+        packaging.jniLibs.excludes.add("lib/x86_64/**")
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
