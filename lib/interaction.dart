@@ -40,6 +40,7 @@ Region regionAt(double x, double y) {
 }
 
 Reaction? tapReaction(Region region) => switch (region) {
+  Region.head => Reaction.blink,
   Region.nose => Reaction.sneeze,
   Region.belly => Reaction.tickle,
   Region.paw => Reaction.wave,
@@ -51,8 +52,8 @@ class ReactionEngine {
   Reaction? get active => _active;
   final _last = <Reaction, Duration>{};
 
-  bool start(Reaction reaction, Duration now) {
-    if (reaction.isIdle && _active != null) return false;
+  bool start(Reaction reaction, Duration now, {bool interactive = false}) {
+    if (!interactive && reaction.isIdle && _active != null) return false;
     final last = _last[reaction];
     if (last != null && now - last < const Duration(milliseconds: 650)) {
       return false;

@@ -35,6 +35,7 @@ class _PlayroomState extends State<Playroom>
   late final AnimationController _breath;
   late final Listenable _sceneMotion;
   bool _preloaded = false;
+  bool _welcomePending = true;
   bool _reduceMotion = false;
   late bool _soundEnabled;
   bool _foreground = true;
@@ -58,19 +59,21 @@ class _PlayroomState extends State<Playroom>
     super.initState();
     _soundEnabled = widget.soundEnabled;
     WidgetsBinding.instance.addObserver(this);
-    _motion = AnimationController(vsync: this)
-      ..addStatusListener((status) {
-        if (status == AnimationStatus.completed) {
-          setState(_engine.reset);
-          _scheduleIdle();
-        }
-      });
+    _motion =
+        AnimationController(
+          vsync: this,
+          animationBehavior: AnimationBehavior.preserve,
+        )..addStatusListener((status) {
+          if (status == AnimationStatus.completed) {
+            setState(_engine.reset);
+            _scheduleIdle();
+          }
+        });
     _breath = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1850),
     );
     _sceneMotion = Listenable.merge([_motion, _breath]);
-    _scheduleIdle();
   }
 
   @override
@@ -78,6 +81,7 @@ class _PlayroomState extends State<Playroom>
     super.didChangeDependencies();
     _reduceMotion = MediaQuery.disableAnimationsOf(context);
     _updateBreathing();
+    if (_engine.active == null) _scheduleIdle();
   }
 
   @override
@@ -108,20 +112,29 @@ class _PlayroomState extends State<Playroom>
 
   void _scheduleIdle() {
     _idle?.cancel();
-    if (!_foreground) return;
-    _idle = Timer(Duration(milliseconds: 3100 + _random.nextInt(3400)), () {
-      _react(_idleReactions[_random.nextInt(_idleReactions.length)]);
-    });
+    if (!_foreground || _reduceMotion) return;
+    final welcome = _welcomePending && widget.renderer == null;
+    _idle = Timer(
+      Duration(milliseconds: welcome ? 500 : 3100 + _random.nextInt(3400)),
+      () => _react(
+        welcome
+            ? Reaction.wave
+            : _idleReactions[_random.nextInt(_idleReactions.length)],
+        playSound: !welcome,
+        idle: true,
+      ),
+    );
   }
 
-  void _react(Reaction? reaction) {
+  void _react(Reaction? reaction, {bool playSound = true, bool idle = false}) {
     if (!_foreground ||
         reaction == null ||
-        !_engine.start(reaction, _clock.elapsed)) {
+        !_engine.start(reaction, _clock.elapsed, interactive: !idle)) {
       return;
     }
+    _welcomePending = false;
     _idle?.cancel();
-    unawaited(_play(reaction));
+    if (playSound) unawaited(_play(reaction));
     setState(() {
       _motion.duration = Duration(milliseconds: reaction.milliseconds);
       _motion.forward(from: 0);
@@ -244,7 +257,9 @@ class _PlayroomState extends State<Playroom>
                     widget.renderer?.call(_engine.active, _motion.value) ??
                     KittenScene(
                       reaction: _engine.active,
-                      progress: _motion.value,
+                      progress: _reduceMotion && _engine.active != null
+                          ? .5
+                          : _motion.value,
                       breath: _reduceMotion
                           ? 0
                           : Curves.easeInOut.transform(_breath.value),
@@ -345,13 +360,19 @@ class _PlayroomState extends State<Playroom>
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  'Rub her head, tap her nose, belly or paws, or double-tap to jump.',
+                  'Tap or rub her head, tap her nose, belly or paws, or double-tap to jump.',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: const Color(0xff684553),
                   ),
                 ),
-                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: FilledButton.tonal(
+                    onPressed: () => _react(Reaction.wave),
+                    child: const Text('Make her wave'),
+                  ),
+                ),
               ],
             ),
           ),

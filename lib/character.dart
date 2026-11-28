@@ -63,7 +63,7 @@ class KittenScene extends StatelessWidget {
       builder: (context, bounds) {
         final width = bounds.maxWidth;
         final height = bounds.maxHeight;
-        final bodySize = 1 + .016 * breath + .035 * stretch;
+        final bodySize = 1 + .027 * breath + .035 * stretch;
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -100,7 +100,7 @@ class KittenScene extends StatelessWidget {
                   Transform.translate(
                     offset: Offset(
                       width * .023 * gaze,
-                      height * (-.009 * breath - .014 * stretch),
+                      height * (-.018 * breath - .014 * stretch),
                     ),
                     child: Transform.rotate(
                       key: const Key('kitten-head'),
