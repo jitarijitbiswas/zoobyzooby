@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'interaction.dart';
+import 'kitten_audio.dart';
 import 'playroom.dart';
 
 Future<void> main() async {
@@ -23,6 +26,9 @@ Future<void> main() async {
       ),
       home: Playroom(
         soundEnabled: enabled,
+        audio: !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+            ? const AndroidKittenAudio()
+            : const SilentAudio(),
         saveSound: (value) => prefs.setBool('soundEnabled', value),
       ),
     ),

@@ -2,7 +2,7 @@ enum Reaction {
   rub(1500),
   sneeze(900),
   tickle(1100),
-  wave(1100),
+  wave(1550),
   jump(900),
   blink(330),
   lookLeft(1000),
@@ -52,13 +52,16 @@ class ReactionEngine {
   Reaction? get active => _active;
   final _last = <Reaction, Duration>{};
 
-  bool start(Reaction reaction, Duration now, {bool interactive = false}) {
-    if (!interactive && reaction.isIdle && _active != null) return false;
-    final last = _last[reaction];
-    if (last != null && now - last < const Duration(milliseconds: 650)) {
-      return false;
+  bool start(Reaction reaction, Duration now, {bool? idle}) {
+    if (idle ?? reaction.isIdle) {
+      if (_active != null) return false;
+    } else {
+      final last = _last[reaction];
+      if (last != null && now - last < const Duration(milliseconds: 650)) {
+        return false;
+      }
+      _last[reaction] = now;
     }
-    _last[reaction] = now;
     _active = reaction;
     return true;
   }

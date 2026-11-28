@@ -129,7 +129,7 @@ class _PlayroomState extends State<Playroom>
   void _react(Reaction? reaction, {bool playSound = true, bool idle = false}) {
     if (!_foreground ||
         reaction == null ||
-        !_engine.start(reaction, _clock.elapsed, interactive: !idle)) {
+        !_engine.start(reaction, _clock.elapsed, idle: idle)) {
       return;
     }
     _welcomePending = false;

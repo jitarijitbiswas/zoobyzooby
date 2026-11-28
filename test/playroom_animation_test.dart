@@ -7,7 +7,12 @@ import 'package:zoobyzooby/playroom.dart';
 void main() {
   final scene = find.byType(KittenScene);
 
-  Future<void> launch(WidgetTester tester, {bool reduceMotion = false}) async {
+  Future<void> launch(
+    WidgetTester tester, {
+    bool reduceMotion = false,
+    KittenAudio audio = const SilentAudio(),
+    bool soundEnabled = false,
+  }) async {
     await tester.binding.setSurfaceSize(const Size(360, 640));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
@@ -17,7 +22,11 @@ void main() {
               .copyWith(disableAnimations: reduceMotion),
           child: child!,
         ),
-        home: Playroom(soundEnabled: false, saveSound: (_) async {}),
+        home: Playroom(
+          soundEnabled: soundEnabled,
+          audio: audio,
+          saveSound: (_) async {},
+        ),
       ),
     );
   }
@@ -55,8 +64,40 @@ void main() {
     final waving = tester.widget<KittenScene>(scene);
     expect(waving.reaction, Reaction.wave);
     expect(waving.progress, .5);
-    await tester.pump(const Duration(milliseconds: 850));
+    await tester.pump(const Duration(milliseconds: 1300));
     expect(tester.widget<KittenScene>(scene).reaction, isNull);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'user can replay the welcome wave with sound and mute stops playback',
+    (tester) async {
+      final audio = _RecordingAudio();
+      await launch(tester, audio: audio, soundEnabled: true);
+      await tester.pump(const Duration(milliseconds: 505));
+      expect(tester.widget<KittenScene>(scene).reaction, Reaction.wave);
+      expect(audio.played, isEmpty);
+      await tester.tap(find.text('Make her wave'));
+      await tester.pump();
+      expect(audio.played, [Cue.happyMeow]);
+      await tester.tap(find.byTooltip('Mute sound'));
+      await tester.pump();
+      expect(audio.stopped, greaterThanOrEqualTo(2));
+      await tester.pump(const Duration(milliseconds: 1600));
+      await tester.tap(find.text('Make her wave'));
+      await tester.pump();
+      expect(audio.played, [Cue.happyMeow]);
+    },
+  );
+}
+
+class _RecordingAudio implements KittenAudio {
+  final played = <Cue>[];
+  int stopped = 0;
+
+  @override
+  Future<void> play(Cue cue) async => played.add(cue);
+
+  @override
+  Future<void> stop() async => stopped++;
 }

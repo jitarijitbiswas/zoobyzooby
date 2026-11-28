@@ -40,15 +40,32 @@ void main() {
   testWidgets('paw waves and the kitten jumps inside the fixed room', (
     tester,
   ) async {
-    const paw = Key('kitten-paw');
+    const paw = Key('kitten-paw-art');
+    const pawTransform = Key('kitten-paw');
     const head = Key('kitten-head');
     const room = Key('kitten-room');
     await show(tester, null, 0);
-    final restPaw = tester.getCenter(find.byKey(paw));
+    Offset pawTip() => tester
+        .renderObject<RenderBox>(find.byKey(paw))
+        .localToGlobal(const Offset(148, 390));
+    final restPaw = pawTip();
     final restHead = tester.getCenter(find.byKey(head));
     final roomRect = tester.getRect(find.byKey(room));
-    await show(tester, Reaction.wave, .5);
-    expect(tester.getCenter(find.byKey(paw)).dy, lessThan(restPaw.dy));
+    await show(tester, Reaction.wave, .29);
+    final firstSwing = tester
+        .widget<Transform>(find.byKey(pawTransform))
+        .transform
+        .entry(0, 0);
+    expect(pawTip().dy, lessThan(restPaw.dy - 40));
+    await show(tester, Reaction.wave, .43);
+    final secondSwing = tester
+        .widget<Transform>(find.byKey(pawTransform))
+        .transform
+        .entry(0, 0);
+    expect((firstSwing - secondSwing).abs(), greaterThan(.2));
+    expect(pawTip().dy, lessThan(restPaw.dy - 40));
+    await show(tester, Reaction.wave, 1);
+    expect(pawTip(), restPaw);
     expect(tester.getRect(find.byKey(room)), roomRect);
     await show(tester, Reaction.jump, .5);
     expect(tester.getCenter(find.byKey(head)).dy, lessThan(restHead.dy));

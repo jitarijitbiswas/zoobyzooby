@@ -54,7 +54,13 @@ class KittenScene extends StatelessWidget {
       Reaction.wave => -.065 * arc,
       _ => 0.0,
     };
-    final wave = reaction == Reaction.wave ? arc : 0.0;
+    final waveTime = ((progress - .22) / .56).clamp(0.0, 1.0);
+    final lift = Curves.easeInOut.transform(
+      (math.min(progress, 1 - progress) / .22).clamp(0.0, 1.0),
+    );
+    final waveAngle = reaction == Reaction.wave
+        ? lift * (1.72 + .24 * math.sin(4 * math.pi * waveTime))
+        : 0.0;
     final tickle = reaction == Reaction.tickle ? shake : 0.0;
     final jump = reaction == Reaction.jump ? arc : 0.0;
     final stretch = reaction == Reaction.stretch ? arc : 0.0;
@@ -85,17 +91,11 @@ class KittenScene extends StatelessWidget {
                     alignment: Alignment.bottomCenter,
                     child: const _Art('body'),
                   ),
-                  Transform.translate(
-                    offset: Offset(-width * .026 * wave, -height * .11 * wave),
-                    child: Transform.rotate(
-                      key: const Key('kitten-paw'),
-                      angle:
-                          .31 * wave +
-                          .11 * wave * math.sin(progress * math.pi * 8) +
-                          .11 * tickle,
-                      alignment: const Alignment(-.24, .52),
-                      child: const _Art('paw'),
-                    ),
+                  Transform.rotate(
+                    key: const Key('kitten-paw'),
+                    angle: waveAngle + .11 * tickle,
+                    alignment: const Alignment(-.26, .50),
+                    child: const _Art('paw', key: Key('kitten-paw-art')),
                   ),
                   Transform.translate(
                     offset: Offset(
