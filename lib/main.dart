@@ -1,0 +1,30 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'playroom.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  final prefs = SharedPreferencesAsync();
+  var enabled = true;
+  try {
+    enabled = await prefs.getBool('soundEnabled') ?? true;
+  } catch (_) {
+    // Use the default when local storage is unavailable.
+  }
+  runApp(
+    MaterialApp(
+      title: 'ZoobyZooby',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff9e4967)),
+      ),
+      home: Playroom(
+        soundEnabled: enabled,
+        saveSound: (value) => prefs.setBool('soundEnabled', value),
+      ),
+    ),
+  );
+}
