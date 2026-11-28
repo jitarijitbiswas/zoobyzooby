@@ -33,7 +33,7 @@ void main() {
   for (final (position, reaction) in [
     (const Offset(.5, .55), Reaction.sneeze),
     (const Offset(.5, .74), Reaction.tickle),
-    (const Offset(.25, .88), Reaction.wave),
+    (const Offset(.25, .88), Reaction.speak),
   ]) {
     testWidgets('tap triggers ${reaction.name}', (tester) async {
       await open(tester);

@@ -18,8 +18,9 @@ class MainActivity : FlutterActivity() {
                     val clip = when (call.arguments as? String) {
                         "purr" -> R.raw.purr
                         "sneeze" -> R.raw.sneeze
-                        "playfulMeow" -> R.raw.playful_meow
-                        "happyMeow" -> R.raw.happy_meow
+                        "hello" -> R.raw.hello
+                        "tickles" -> R.raw.tickles
+                        "fun" -> R.raw.jump_voice
                         "yawn" -> R.raw.yawn
                         else -> null
                     }

@@ -31,15 +31,14 @@ void main() {
     );
   }
 
-  testWidgets('real playroom waves on launch and blinks on a head tap', (
+  testWidgets('real playroom opens quietly and blinks on a head tap', (
     tester,
   ) async {
     await launch(tester);
     await tester.pump(const Duration(milliseconds: 505));
     await tester.pump(const Duration(milliseconds: 300));
     expect(tester.widget<KittenScene>(scene).breath, greaterThan(0));
-    expect(tester.widget<KittenScene>(scene).reaction, Reaction.wave);
-    expect(tester.widget<KittenScene>(scene).progress, greaterThan(0));
+    expect(tester.widget<KittenScene>(scene).reaction, isNull);
 
     final bounds = tester.getRect(find.byKey(const Key('kitten')));
     await tester.tapAt(
@@ -50,7 +49,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('wave button shows a steady response when motion is reduced', (
+  testWidgets('speech caption stays visible when motion is reduced', (
     tester,
   ) async {
     await launch(tester, reduceMotion: true);
@@ -58,37 +57,37 @@ void main() {
     expect(tester.widget<KittenScene>(scene).reaction, isNull);
     expect(tester.widget<KittenScene>(scene).breath, 0);
 
-    await tester.tap(find.text('Make her wave'));
+    await tester.tap(find.text('Say hello'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
-    final waving = tester.widget<KittenScene>(scene);
-    expect(waving.reaction, Reaction.wave);
-    expect(waving.progress, .5);
-    await tester.pump(const Duration(milliseconds: 1300));
+    final talking = tester.widget<KittenScene>(scene);
+    expect(talking.reaction, Reaction.speak);
+    expect(talking.progress, .5);
+    expect(find.text("Hi! I'm your little kitty."), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 2600));
     expect(tester.widget<KittenScene>(scene).reaction, isNull);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-    'user can replay the welcome wave with sound and mute stops playback',
-    (tester) async {
-      final audio = _RecordingAudio();
-      await launch(tester, audio: audio, soundEnabled: true);
-      await tester.pump(const Duration(milliseconds: 505));
-      expect(tester.widget<KittenScene>(scene).reaction, Reaction.wave);
-      expect(audio.played, isEmpty);
-      await tester.tap(find.text('Make her wave'));
-      await tester.pump();
-      expect(audio.played, [Cue.happyMeow]);
-      await tester.tap(find.byTooltip('Mute sound'));
-      await tester.pump();
-      expect(audio.stopped, greaterThanOrEqualTo(2));
-      await tester.pump(const Duration(milliseconds: 1600));
-      await tester.tap(find.text('Make her wave'));
-      await tester.pump();
-      expect(audio.played, [Cue.happyMeow]);
-    },
-  );
+  testWidgets('hello requests an English clip and mute stops playback', (
+    tester,
+  ) async {
+    final audio = _RecordingAudio();
+    await launch(tester, audio: audio, soundEnabled: true);
+    await tester.pump(const Duration(milliseconds: 505));
+    expect(tester.widget<KittenScene>(scene).reaction, isNull);
+    expect(audio.played, isEmpty);
+    await tester.tap(find.text('Say hello'));
+    await tester.pump();
+    expect(audio.played, [Cue.hello]);
+    await tester.tap(find.byTooltip('Mute sound'));
+    await tester.pump();
+    expect(audio.stopped, greaterThanOrEqualTo(2));
+    await tester.pump(const Duration(milliseconds: 2600));
+    await tester.tap(find.text('Say hello'));
+    await tester.pump();
+    expect(audio.played, [Cue.hello]);
+  });
 }
 
 class _RecordingAudio implements KittenAudio {

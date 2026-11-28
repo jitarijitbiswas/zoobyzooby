@@ -51,18 +51,23 @@ class KittenScene extends StatelessWidget {
       Reaction.sneeze => .08 * shake,
       Reaction.tickle => .04 * shake,
       Reaction.lookLeft || Reaction.lookRight => .095 * gaze,
-      Reaction.wave => -.065 * arc,
+      Reaction.speak => -.028 * arc,
       _ => 0.0,
     };
-    final waveTime = ((progress - .22) / .56).clamp(0.0, 1.0);
-    final lift = Curves.easeInOut.transform(
-      (math.min(progress, 1 - progress) / .22).clamp(0.0, 1.0),
-    );
-    final waveAngle = reaction == Reaction.wave
-        ? lift * (1.72 + .24 * math.sin(4 * math.pi * waveTime))
-        : 0.0;
+    final clipDuration = reaction?.speechMilliseconds;
+    final speaking = clipDuration == null
+        ? 0.0
+        : (progress * reaction!.milliseconds / clipDuration).clamp(0.0, 1.0);
+    final mouth =
+        math.sin(speaking * math.pi) *
+        (.20 + .80 * math.sin(speaking * math.pi * 9).abs());
     final tickle = reaction == Reaction.tickle ? shake : 0.0;
-    final jump = reaction == Reaction.jump ? arc : 0.0;
+    final jump = reaction == Reaction.jump
+        ? math.sin(
+            math.pi *
+                math.min(1.0, progress * Reaction.jump.milliseconds / 900),
+          )
+        : 0.0;
     final stretch = reaction == Reaction.stretch ? arc : 0.0;
 
     return LayoutBuilder(
@@ -91,12 +96,7 @@ class KittenScene extends StatelessWidget {
                     alignment: Alignment.bottomCenter,
                     child: const _Art('body'),
                   ),
-                  Transform.rotate(
-                    key: const Key('kitten-paw'),
-                    angle: waveAngle + .11 * tickle,
-                    alignment: const Alignment(-.26, .50),
-                    child: const _Art('paw', key: Key('kitten-paw-art')),
-                  ),
+                  const _Art('paw', key: Key('kitten-paw-art')),
                   Transform.translate(
                     offset: Offset(
                       width * .023 * gaze,
@@ -109,6 +109,7 @@ class KittenScene extends StatelessWidget {
                       child: _Face(
                         blink: blink,
                         gaze: gaze,
+                        mouth: mouth,
                         width: width,
                         height: height,
                       ),
@@ -128,11 +129,13 @@ class _Face extends StatelessWidget {
   const _Face({
     required this.blink,
     required this.gaze,
+    required this.mouth,
     required this.width,
     required this.height,
   });
   final double blink;
   final double gaze;
+  final double mouth;
   final double width;
   final double height;
 
@@ -157,6 +160,11 @@ class _Face extends StatelessWidget {
     fit: StackFit.expand,
     children: [
       const _Art('head-open'),
+      if (mouth > .01)
+        CustomPaint(
+          key: const Key('kitten-speaking-mouth'),
+          painter: _SpeakingMouth(mouth),
+        ),
       if (blink > .001 || gaze.abs() > .001) ...[
         const _Art('eye-fur'),
         _eye('left', const Rect.fromLTRB(150, 262, 314, 416)),
@@ -166,6 +174,36 @@ class _Face extends StatelessWidget {
       ],
     ],
   );
+}
+
+class _SpeakingMouth extends CustomPainter {
+  const _SpeakingMouth(this.openness);
+  final double openness;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 620, size.height / 816);
+    final mouth = Rect.fromCenter(
+      center: Offset(351, 415 + 4 * openness),
+      width: 30 + 15 * openness,
+      height: 23 * openness,
+    );
+    canvas.drawOval(mouth, Paint()..color = const Color(0xff66322d));
+    if (openness > .45) {
+      final tongue = Rect.fromCenter(
+        center: Offset(351, mouth.bottom - 4),
+        width: 21,
+        height: 7,
+      );
+      canvas.drawOval(tongue, Paint()..color = const Color(0xffe38f88));
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_SpeakingMouth oldDelegate) =>
+      oldDelegate.openness != openness;
 }
 
 class _Lids extends CustomPainter {

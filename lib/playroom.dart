@@ -35,7 +35,6 @@ class _PlayroomState extends State<Playroom>
   late final AnimationController _breath;
   late final Listenable _sceneMotion;
   bool _preloaded = false;
-  bool _welcomePending = true;
   bool _reduceMotion = false;
   late bool _soundEnabled;
   bool _foreground = true;
@@ -113,28 +112,22 @@ class _PlayroomState extends State<Playroom>
   void _scheduleIdle() {
     _idle?.cancel();
     if (!_foreground || _reduceMotion) return;
-    final welcome = _welcomePending && widget.renderer == null;
-    _idle = Timer(
-      Duration(milliseconds: welcome ? 500 : 3100 + _random.nextInt(3400)),
-      () => _react(
-        welcome
-            ? Reaction.wave
-            : _idleReactions[_random.nextInt(_idleReactions.length)],
-        playSound: !welcome,
+    _idle = Timer(Duration(milliseconds: 3100 + _random.nextInt(3400)), () {
+      _react(
+        _idleReactions[_random.nextInt(_idleReactions.length)],
         idle: true,
-      ),
-    );
+      );
+    });
   }
 
-  void _react(Reaction? reaction, {bool playSound = true, bool idle = false}) {
+  void _react(Reaction? reaction, {bool idle = false}) {
     if (!_foreground ||
         reaction == null ||
         !_engine.start(reaction, _clock.elapsed, idle: idle)) {
       return;
     }
-    _welcomePending = false;
     _idle?.cancel();
-    if (playSound) unawaited(_play(reaction));
+    unawaited(_play(reaction));
     setState(() {
       _motion.duration = Duration(milliseconds: reaction.milliseconds);
       _motion.forward(from: 0);
@@ -215,8 +208,8 @@ class _PlayroomState extends State<Playroom>
               _react(Reaction.sneeze),
           const CustomSemanticsAction(label: 'Tickle belly'): () =>
               _react(Reaction.tickle),
-          const CustomSemanticsAction(label: 'Touch paw'): () =>
-              _react(Reaction.wave),
+          const CustomSemanticsAction(label: 'Say hello'): () =>
+              _react(Reaction.speak),
           const CustomSemanticsAction(label: 'Make kitten jump'): () =>
               _react(Reaction.jump),
         },
@@ -359,18 +352,21 @@ class _PlayroomState extends State<Playroom>
                   ),
                 ),
                 const SizedBox(height: 5),
-                Text(
-                  'Tap or rub her head, tap her nose, belly or paws, or double-tap to jump.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: const Color(0xff684553),
+                Semantics(
+                  liveRegion: _engine.active?.caption != null,
+                  child: Text(
+                    _engine.active?.caption ?? 'Tap or rub her head, tap her nose, belly or paws, or double-tap to jump.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: const Color(0xff684553),
+                    ),
                   ),
                 ),
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: FilledButton.tonal(
-                    onPressed: () => _react(Reaction.wave),
-                    child: const Text('Make her wave'),
+                    onPressed: () => _react(Reaction.speak),
+                    child: const Text('Say hello'),
                   ),
                 ),
               ],

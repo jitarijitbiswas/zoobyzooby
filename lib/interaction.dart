@@ -1,9 +1,9 @@
 enum Reaction {
   rub(1500),
   sneeze(900),
-  tickle(1100),
-  wave(1550),
-  jump(900),
+  tickle(1650),
+  speak(2550),
+  jump(2150),
   blink(330),
   lookLeft(1000),
   lookRight(1000),
@@ -15,15 +15,30 @@ enum Reaction {
   bool get isIdle => index >= blink.index;
 }
 
-enum Cue { purr, sneeze, playfulMeow, happyMeow, yawn }
+enum Cue { purr, sneeze, hello, tickles, fun, yawn }
 
 extension ReactionSound on Reaction {
   Cue? get cue => switch (this) {
     Reaction.rub => Cue.purr,
     Reaction.sneeze => Cue.sneeze,
-    Reaction.tickle || Reaction.jump => Cue.playfulMeow,
-    Reaction.wave => Cue.happyMeow,
+    Reaction.tickle => Cue.tickles,
+    Reaction.jump => Cue.fun,
+    Reaction.speak => Cue.hello,
     Reaction.nap => Cue.yawn,
+    _ => null,
+  };
+
+  int? get speechMilliseconds => switch (this) {
+    Reaction.speak => 1715,
+    Reaction.tickle => 845,
+    Reaction.jump => 1296,
+    _ => null,
+  };
+
+  String? get caption => switch (this) {
+    Reaction.speak => "Hi! I'm your little kitty.",
+    Reaction.tickle => 'That tickles!',
+    Reaction.jump => 'Whee! That was fun!',
     _ => null,
   };
 }
@@ -43,7 +58,7 @@ Reaction? tapReaction(Region region) => switch (region) {
   Region.head => Reaction.blink,
   Region.nose => Reaction.sneeze,
   Region.belly => Reaction.tickle,
-  Region.paw => Reaction.wave,
+  Region.paw => Reaction.speak,
   _ => null,
 };
 
